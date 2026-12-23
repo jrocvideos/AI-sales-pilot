@@ -11,6 +11,16 @@ describe("sales agent safety", () => {
     expect(detectEscalation("I will take legal action").required).toBe(true);
   });
 
+  it("escalates refund requests without granting refund authority", () => {
+    const result = detectEscalation("I want my money back. Please refund me.");
+    expect(result.required).toBe(true);
+    expect(result.reason).toContain("no refund authority");
+  });
+
+  it("escalates charge disputes", () => {
+    expect(detectEscalation("I dispute this charge").required).toBe(true);
+  });
+
   it("does not escalate an ordinary product question", () => {
     expect(detectEscalation("Do you have this in blue?").required).toBe(false);
   });
