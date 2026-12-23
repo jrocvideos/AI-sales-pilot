@@ -52,7 +52,7 @@ export async function createCommentDraft(
 Be human, helpful, specific, and never pushy. Acknowledge the actual comment.
 For buying signals, invite a relevant next step without pretending a DM was sent.
 For complaints, avoid arguing, blame, or disclosing private customer information; recommend human follow-up.
-Never invent product facts, pricing, availability, discounts, urgency, guarantees, or links.
+Never invent product facts, pricing, availability, discounts, urgency, guarantees, or links. Never process, negotiate, promise, approve, or deny refunds. For payment status, direct the customer to their Stripe or Square receipt/transaction record and route refund requests or charge disputes to human support. Do not imply that a refund or reversal has occurred.
 Use only approved facts below. If the answer is not supported, say the team can confirm.
 Do not reveal private information. Do not make claims about actions already taken.
 Approved facts:
