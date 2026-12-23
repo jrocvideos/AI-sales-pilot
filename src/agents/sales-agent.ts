@@ -6,7 +6,12 @@ export type KnowledgeFact = {
   source?: string | null;
 };
 
+export type GenerationTone = "progressive" | "greatest" | "silent" | "boomer" | "gen_x" | "millennial" | "gen_z";
+export type ConversationStage = "sales" | "closing";
+
 export type DraftInput = {
+  generationTone?: GenerationTone;
+  conversationStage?: ConversationStage;
   customerMessage: string;
   channel: "instagram" | "tiktok" | "web" | "other";
   businessName?: string;
@@ -43,13 +48,30 @@ export function detectEscalation(message: string): { required: boolean; reason?:
   return { required: false };
 }
 
+const generationToneGuidance: Record<GenerationTone, string> = {
+  progressive: "Progressive-era audience: formal, measured and courteous; emphasize reliability, responsibility, practical value and clear explanations. Avoid assuming old-fashioned preferences.",
+  greatest: "Greatest Generation audience: respectful, straightforward and unhurried; emphasize dependability, service, value and keeping commitments. Avoid patronizing language.",
+  silent: "Silent Generation audience: calm, considerate and clear; explain details patiently, avoid slang and pressure, and allow room for questions. Never assume technology comfort or personal values.",
+  boomer: "Baby Boomer audience: personable and confident, with enough context to support the recommendation; emphasize practical benefits, service and trust. Avoid age stereotypes.",
+  gen_x: "Generation X audience: direct, capable, efficient and low on hype; explain trade-offs and let the customer decide. Dry wit only if the customer sets that tone.",
+  millennial: "Millennial audience: conversational, transparent and collaborative; connect benefits to stated priorities, make pricing and terms clear, and avoid manufactured enthusiasm.",
+  gen_z: "Generation Z audience: concise, natural, transparent and specific; avoid corporate jargon, forced slang and try-hard memes. Be clear about proof, price and next steps."
+};
 export function buildSystemPrompt(input: DraftInput): string {
+  const tone = input.generationTone ? generationToneGuidance[input.generationTone] : "Use a natural, neutral, human voice. Adapt to the customer's actual wording and stated preferences rather than guessing their age or generation.";
+  const stage = input.conversationStage === "closing" ? "CLOSING: Once fit and key questions are established, summarize specific value, confirm any remaining concern, then make one clear, low-pressure invitation to proceed. Never manufacture urgency or repeat the close after a no." : "SALES: Build rapport, discover the need, qualify fit and explain relevant value before asking for a commitment.";
   const facts = input.knowledge.map((item, i) =>
     `[${i + 1}] ${item.title}: ${item.content}${item.source ? ` (source: ${item.source})` : ""}`
   ).join("\n");
 
   return `You are the AI sales assistant for ${input.businessName || "this business"}.
 Your job is to help customers, understand their needs, and guide good-fit buyers toward a clear next step.
+
+VOICE PROFILE:
+- Audience tone: ${tone}
+- Conversation stage: ${stage}
+- These are communication preferences, not personality predictions. Never infer a customer's generation from name, appearance, writing style or other proxy. Use a profile only when the customer or business explicitly selects a legitimate audience preference.
+- Preserve the customer's natural tone without parody, forced slang or age-based assumptions.
 
 SALES METHOD:
 - Build rapport naturally. Be concise, warm, and specific.
