@@ -2,7 +2,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import { z } from "zod";
 import { config, publishingEnabled } from "./config.js";
-import { createSalesDraft, type KnowledgeFact } from "./agents/sales-agent.js";
+import { createSalesDraft, type KnowledgeFact, type GenerationTone, type ConversationStage } from "./agents/sales-agent.js";
 import { createCommentDraft } from "./agents/comment-agent.js";
 
 const app = Fastify({ logger: true, bodyLimit: 64 * 1024 });
@@ -10,6 +10,8 @@ await app.register(cors, { origin: false });
 
 const draftSchema = z.object({
   customerMessage: z.string().trim().min(1).max(5000),
+  generationTone: z.enum(["progressive", "greatest", "silent", "boomer", "gen_x", "millennial", "gen_z"]).optional(),
+  conversationStage: z.enum(["sales", "closing"]).optional(),
   channel: z.enum(["instagram", "tiktok", "web", "other"]).default("other"),
   businessName: z.string().trim().max(200).optional(),
   conversationHistory: z.array(z.object({
@@ -39,6 +41,8 @@ app.post("/v1/drafts/sales-reply", async (request, reply) => {
   try {
     const input = {
       ...parsed.data,
+      generationTone: parsed.data.generationTone as GenerationTone | undefined,
+      conversationStage: parsed.data.conversationStage as ConversationStage | undefined,
       knowledge: parsed.data.knowledge as KnowledgeFact[]
     };
     const draft = await createSalesDraft(input, config.OPENAI_API_KEY, config.OPENAI_MODEL);
