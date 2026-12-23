@@ -26,7 +26,9 @@ export async function createCommentDraft(
   const escalation = detectEscalation(input.comment);
   if (escalation.required) {
     return {
-      reply: "Thanks for raising this. A member of our team should review it and follow up.",
+      reply: /refund|money back|reverse (this )?charge|dispute (this )?charge|chargeback/i.test(input.comment)
+        ? "For payment details, please check your Stripe or Square receipt or transaction record. We can't issue or promise refunds here. I'll route your request to the business support team for review."
+        : "Thanks for raising this. A member of our team should review it and follow up.",
       category: "negative",
       sentiment: "negative",
       escalationRequired: true,
