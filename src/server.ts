@@ -3,6 +3,7 @@ import cors from "@fastify/cors";
 import { z } from "zod";
 import { config, publishingEnabled } from "./config.js";
 import { createSalesDraft, type KnowledgeFact } from "./agents/sales-agent.js";
+import { createCommentDraft } from "./agents/comment-agent.js";
 
 const app = Fastify({ logger: true, bodyLimit: 64 * 1024 });
 await app.register(cors, { origin: false });
@@ -49,6 +50,43 @@ app.post("/v1/drafts/sales-reply", async (request, reply) => {
     });
   } catch (error) {
     request.log.error({ error }, "Failed to create sales draft");
+    return reply.code(503).send({
+      error: "draft_unavailable",
+      message: error instanceof Error ? error.message : "Unknown drafting error"
+    });
+  }
+});
+
+const commentSchema = z.object({
+  comment: z.string().trim().min(1).max(5000),
+  postContext: z.string().max(5000).optional(),
+  businessName: z.string().trim().max(200).optional(),
+  knowledge: z.array(z.object({
+    title: z.string().min(1).max(200),
+    content: z.string().min(1).max(5000),
+    source: z.string().max(500).optional()
+  })).max(100).default([])
+});
+
+app.post("/v1/drafts/comment-reply", async (request, reply) => {
+  const parsed = commentSchema.safeParse(request.body);
+  if (!parsed.success) {
+    return reply.code(400).send({ error: "invalid_request", details: parsed.error.flatten() });
+  }
+  try {
+    const draft = await createCommentDraft(
+      { ...parsed.data, knowledge: parsed.data.knowledge as KnowledgeFact[] },
+      config.OPENAI_API_KEY,
+      config.OPENAI_MODEL
+    );
+    return reply.send({
+      status: "draft_created",
+      publishing: false,
+      draft,
+      notice: "This endpoint creates a draft only. It does not publish a public comment."
+    });
+  } catch (error) {
+    request.log.error({ error }, "Failed to create comment draft");
     return reply.code(503).send({
       error: "draft_unavailable",
       message: error instanceof Error ? error.message : "Unknown drafting error"
