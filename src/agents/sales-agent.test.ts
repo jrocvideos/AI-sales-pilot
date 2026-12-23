@@ -39,4 +39,17 @@ describe("sales agent safety", () => {
     expect(prompt).toContain("No approved business facts");
     expect(prompt).toContain("Never invent scarcity");
   });
+  it("supports selected generation tone and closing stage without inferring age", () => {
+    const prompt = buildSystemPrompt({
+      customerMessage: "I'm ready",
+      channel: "web",
+      generationTone: "gen_x",
+      conversationStage: "closing",
+      knowledge: []
+    });
+    expect(prompt).toContain("Generation X audience");
+    expect(prompt).toContain("CLOSING:");
+    expect(prompt).toContain("Never infer a customer's generation");
+  });
+
 });
