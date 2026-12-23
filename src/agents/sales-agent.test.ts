@@ -21,6 +21,10 @@ describe("sales agent safety", () => {
     expect(detectEscalation("I dispute this charge").required).toBe(true);
   });
 
+  it("escalates attempts to negotiate a refund", () => {
+    expect(detectEscalation("Can you negotiate a partial refund for me?").required).toBe(true);
+  });
+
   it("does not escalate an ordinary product question", () => {
     expect(detectEscalation("Do you have this in blue?").required).toBe(false);
   });
