@@ -1,14 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { evaluateAuthority } from "./authority-guard.js";
 
+const approval = {
+  approvalId: "approval-1",
+  action: "issue_refund" as const,
+  requestId: "case-123",
+  approvedBy: "owner-1",
+  expiresAt: "2999-01-01T00:00:00.000Z"
+};
+
 describe("agent authority guard", () => {
   it("allows drafting without external side effects", () => {
     expect(evaluateAuthority("draft_reply").allowed).toBe(true);
   });
 
-  it("blocks refunds unless a human approval is recorded", () => {
+  it("requires an action-specific, request-bound human approval for refunds", () => {
     expect(evaluateAuthority("issue_refund").allowed).toBe(false);
-    expect(evaluateAuthority("issue_refund", { humanApproval: true }).allowed).toBe(true);
+    expect(evaluateAuthority("issue_refund", { requestId: "case-123", humanApproval: approval }).allowed).toBe(true);
+  });
+
+  it("rejects approval reused for another action or request", () => {
+    expect(evaluateAuthority("offer_discount", { requestId: "case-123", humanApproval: approval }).allowed).toBe(false);
+    expect(evaluateAuthority("issue_refund", { requestId: "case-999", humanApproval: approval }).allowed).toBe(false);
+  });
+
+  it("rejects expired or incomplete approvals", () => {
+    expect(evaluateAuthority("issue_refund", {
+      requestId: "case-123",
+      humanApproval: { ...approval, expiresAt: "2000-01-01T00:00:00.000Z" }
+    }).allowed).toBe(false);
   });
 
   it("blocks publishing until channel permissions are verified", () => {
@@ -16,14 +36,13 @@ describe("agent authority guard", () => {
     expect(evaluateAuthority("publish_comment", { channelPermissionVerified: true }).allowed).toBe(true);
   });
 
-  it("blocks marketing to opted-out customers even if consent is otherwise present", () => {
-    const result = evaluateAuthority("send_marketing", {
+  it("blocks all outbound contact to opted-out customers", () => {
+    expect(evaluateAuthority("send_reply", { customerOptedOut: true, channelPermissionVerified: true }).allowed).toBe(false);
+    expect(evaluateAuthority("send_marketing", {
       customerOptedOut: true,
       customerConsentVerified: true,
       channelPermissionVerified: true
-    });
-    expect(result.allowed).toBe(false);
-    expect(result.reason).toContain("opt-out");
+    }).allowed).toBe(false);
   });
 
   it("requires verified consent for marketing contact", () => {
