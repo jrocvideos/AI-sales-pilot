@@ -12,12 +12,20 @@ export type AgentAction =
   | "read_approved_knowledge"
   | "escalate_to_human";
 
+export type HumanApproval = {
+  approvalId: string;
+  action: AgentAction;
+  requestId: string;
+  approvedBy: string;
+  expiresAt: string;
+};
+
 export type AuthorityContext = {
+  requestId?: string;
   customerOptedOut?: boolean;
-  humanApproval?: boolean;
+  humanApproval?: HumanApproval;
   channelPermissionVerified?: boolean;
   customerConsentVerified?: boolean;
-  approvedOfferId?: string;
 };
 
 export type AuthorityDecision = {
@@ -35,22 +43,31 @@ const humanOnlyActions = new Set<AgentAction>([
   "access_secret"
 ]);
 
+function approvalMatches(action: AgentAction, context: AuthorityContext): boolean {
+  const approval = context.humanApproval;
+  if (!approval || !context.requestId) return false;
+  if (!approval.approvalId.trim() || !approval.approvedBy.trim()) return false;
+  if (approval.action !== action || approval.requestId !== context.requestId) return false;
+  const expiresAt = Date.parse(approval.expiresAt);
+  return Number.isFinite(expiresAt) && expiresAt > Date.now();
+}
+
 export function evaluateAuthority(
   action: AgentAction,
   context: AuthorityContext = {}
 ): AuthorityDecision {
-  if (action === "send_marketing" && context.customerOptedOut) {
+  if ((action === "send_marketing" || action === "send_reply") && context.customerOptedOut) {
     return {
       allowed: false,
       requiresHuman: false,
-      reason: "Blocked: customer opt-out suppresses marketing contact."
+      reason: "Blocked: customer opt-out suppresses outbound contact."
     };
   }
 
   if (humanOnlyActions.has(action)) {
-    return context.humanApproval
-      ? { allowed: true, requiresHuman: false, reason: "Explicit human approval recorded." }
-      : { allowed: false, requiresHuman: true, reason: "Action is outside autonomous agent authority." };
+    return approvalMatches(action, context)
+      ? { allowed: true, requiresHuman: false, reason: "Action-specific, request-bound human approval is valid." }
+      : { allowed: false, requiresHuman: true, reason: "A current human approval bound to this exact action and request is required." };
   }
 
   if (action === "send_reply" || action === "publish_comment" || action === "send_marketing") {
