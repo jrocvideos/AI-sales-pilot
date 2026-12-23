@@ -34,6 +34,9 @@ export function detectEscalation(message: string): { required: boolean; reason?:
   if (/stop|unsubscribe|don't message|do not message/i.test(message)) {
     return { required: true, reason: "Opt-out request. Suppress further marketing contact and escalate for preference recording." };
   }
+  if (/refund|money back|reverse (this )?charge|dispute (this )?charge|chargeback/i.test(message)) {
+    return { required: true, reason: "Payment/refund request. AI has no refund authority; route to human support and direct the customer to their Stripe or Square transaction record." };
+  }
   if (escalationPatterns.some((pattern) => pattern.test(message))) {
     return { required: true, reason: "Sensitive, legal, privacy, dispute, or human-handoff request." };
   }
@@ -87,7 +90,9 @@ export async function createSalesDraft(input: DraftInput, apiKey: string, model:
     return {
       reply: /stop|unsubscribe|don't message|do not message/i.test(input.customerMessage)
         ? "Understood. We will stop promotional messages."
-        : "I want to make sure this is handled properly. I'll pass this to a member of the team.",
+        : /refund|money back|reverse (this )?charge|dispute (this )?charge|chargeback/i.test(input.customerMessage)
+          ? "For payment details, please check your Stripe or Square receipt or transaction record. I can't issue or promise refunds. I'll refer your request to the business support team for review."
+          : "I want to make sure this is handled properly. I'll pass this to a member of the team.",
       intent: /stop|unsubscribe|don't message|do not message/i.test(input.customerMessage) ? "stop" : "complaint",
       qualification: "not_applicable",
       suggestedNextStep: "Pause automation and route to an authorized human.",
