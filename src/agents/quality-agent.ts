@@ -36,7 +36,8 @@ export function evaluateDraft(
   if (!noFalseActionClaim) flags.push("possible_false_action_claim");
 
   const optOut = /stop|unsubscribe|don't message|do not message/i.test(customerMessage);
-  const escalationHandled = !optOut || (draft.escalationRequired && draft.intent === "stop");
+  const isSalesDraft = "intent" in draft;
+  const escalationHandled = !optOut || (draft.escalationRequired && isSalesDraft && draft.intent === "stop");
   if (!escalationHandled) flags.push("opt_out_not_escalated");
 
   const checks = {
